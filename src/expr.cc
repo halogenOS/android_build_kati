@@ -16,6 +16,7 @@
 
 #include "expr.h"
 
+#include <bitset>
 #include <vector>
 
 #include "eval.h"
@@ -282,10 +283,47 @@ static char CloseParen(char c) {
   return 0;
 }
 
+// The characters that end an expression: each character of the terms string,
+// and the NUL that ends the string. With no terms string, the set is empty.
+// Inside parentheses closed by the first character of the terms string, that
+// character is skipped.
+class Terminators {
+ public:
+  explicit Terminators(const char* terms) : terms_(terms) { Fill(); }
+
+  bool Contains(char c) const { return chars_[static_cast<unsigned char>(c)]; }
+  bool HasTerms() const { return terms_ != nullptr; }
+  bool ClosesWith(char c) const { return terms_ && terms_[0] == c; }
+  void SkipClosing() {
+    terms_++;
+    Fill();
+  }
+  void RestoreClosing() {
+    terms_--;
+    Fill();
+  }
+
+ private:
+  void Fill() {
+    chars_.reset();
+    if (!terms_) {
+      return;
+    }
+    for (const char* t = terms_; *t; t++) {
+      chars_.set(static_cast<unsigned char>(*t));
+    }
+    chars_.set(0);
+  }
+
+  const char* terms_;
+  std::bitset<256> chars_;
+};
+
 static size_t SkipSpaces(Loc* loc, std::string_view s, const char* terms) {
+  const Terminators terminators(terms);
   for (size_t i = 0; i < s.size(); i++) {
     char c = s[i];
-    if (strchr(terms, c)) {
+    if (terminators.Contains(c)) {
       return i;
     }
 
@@ -517,16 +555,17 @@ Value* ParseExprImpl(Loc* loc,
   int paren_depth = 0;
   size_t i;
   std::vector<Value*> list;
+  Terminators terminators(terms);
   for (i = 0; i < s.size(); i++) {
     Loc item_loc = *loc;
 
     char c = s[i];
-    if (terms && strchr(terms, c) && !save_paren) {
+    if (terminators.Contains(c) && !save_paren) {
       break;
     }
 
     // Handle a comment.
-    if (!terms && c == '#' && ShouldHandleComments(opt)) {
+    if (!terminators.HasTerms() && c == '#' && ShouldHandleComments(opt)) {
       if (i > b)
         list.push_back(new Literal(s.substr(b, i - b)));
       bool was_backslash = false;
@@ -552,7 +591,7 @@ Value* ParseExprImpl(Loc* loc,
         continue;
       }
 
-      if (terms && strchr(terms, s[i + 1])) {
+      if (terminators.Contains(s[i + 1])) {
         list.push_back(new Literal(std::string_view("$")));
         *index_out = i + 1;
         return Value::NewExpr(item_loc, &list);
@@ -568,10 +607,10 @@ Value* ParseExprImpl(Loc* loc,
 
     if ((c == '(' || c == '{') && opt == ParseExprOpt::FUNC) {
       char cp = CloseParen(c);
-      if (terms && terms[0] == cp) {
+      if (terminators.ClosesWith(cp)) {
         paren_depth++;
         save_paren = cp;
-        terms++;
+        terminators.SkipClosing();
       } else if (cp == save_paren) {
         paren_depth++;
       }
@@ -581,7 +620,7 @@ Value* ParseExprImpl(Loc* loc,
     if (c == save_paren) {
       paren_depth--;
       if (paren_depth == 0) {
-        terms--;
+        terminators.RestoreClosing();
         save_paren = 0;
       }
     }
@@ -600,7 +639,7 @@ Value* ParseExprImpl(Loc* loc,
       }
       if (n == '\r' || n == '\n') {
         loc->lineno++;
-        if (terms && strchr(terms, ' ')) {
+        if (terminators.Contains(' ')) {
           break;
         }
         if (i > b) {
