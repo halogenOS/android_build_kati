@@ -783,7 +783,7 @@ void Evaluator::TraceVariableAssign(Symbol& name, Var* var) {
 Var* Evaluator::LookupVarForEval(Symbol name) {
   Var* var = LookupVar(name);
   if (var != nullptr) {
-    if (symbols_for_eval_.find(name) != symbols_for_eval_.end()) {
+    if (symbols_for_eval_.exists(name)) {
       var->SetSelfReferential();
     }
     symbols_for_eval_.insert(name);

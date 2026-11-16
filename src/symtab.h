@@ -21,6 +21,7 @@
 #include <limits>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // The names of the symbols, indexed by symbol value. Appending moves no name,
@@ -104,8 +105,7 @@ class SymbolSet {
   /* Returns true if Symbol belongs to this set. */
   bool exists(Symbol sym) const {
     size_t bit_nr = static_cast<size_t>(sym.val());
-    return sym.IsValid() && bit_nr >= low_ && bit_nr < high_ &&
-           bits_[(bit_nr - low_) / 64][(bit_nr - low_) % 64];
+    return sym.IsValid() && bit_nr >= low_ && bit_nr < high_ && Test(bit_nr);
   }
 
   /* Adds Symbol to this set.  */
@@ -117,7 +117,14 @@ class SymbolSet {
     if (bit_nr < low_ || bit_nr >= high_) {
       resize(bit_nr);
     }
-    bits_[(bit_nr - low_) / 64][(bit_nr - low_) % 64] = true;
+    Assign(bit_nr, true);
+  }
+
+  /* Removes Symbol from this set.  */
+  void erase(Symbol sym) {
+    if (exists(sym)) {
+      Assign(static_cast<size_t>(sym.val()), false);
+    }
   }
 
   /* Returns the number of Symbol's in this set.  */
@@ -211,6 +218,22 @@ class SymbolSet {
     }
     low_ = new_low;
     high_ = new_high;
+  }
+
+  /* The word of |bits_| and the bit in it for a bit number in [low_, high_).
+   */
+  std::pair<size_t, size_t> Position(size_t bit_nr) const {
+    return {(bit_nr - low_) / 64, (bit_nr - low_) % 64};
+  }
+
+  bool Test(size_t bit_nr) const {
+    const auto [word, bit] = Position(bit_nr);
+    return bits_[word][bit];
+  }
+
+  void Assign(size_t bit_nr, bool value) {
+    const auto [word, bit] = Position(bit_nr);
+    bits_[word][bit] = value;
   }
 
   /* Keep only the (aligned) range where at least one bit has been set.

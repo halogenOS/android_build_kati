@@ -246,7 +246,7 @@ class Evaluator {
   std::unordered_map<Symbol, Vars*> rule_vars_;
   std::vector<const Rule*> rules_;
   std::unordered_map<Symbol, bool> exports_;
-  std::set<Symbol> symbols_for_eval_;
+  SymbolSet symbols_for_eval_;
 
   Rule* last_rule_;
   Vars* current_scope_;
