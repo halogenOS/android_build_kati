@@ -66,20 +66,12 @@ void Frame::PrintJSONTrace(FILE* f, int indent) const {
   parent_->PrintJSONTrace(f, indent);
 }
 
-ScopedFrame::ScopedFrame(Evaluator* ev, Frame* frame) : ev_(ev), frame_(frame) {
-  if (!ev->trace_) {
-    return;
-  }
-
-  ev_->stack_.back()->Add(std::unique_ptr<Frame>(frame));
-  ev_->stack_.push_back(frame);
+void ScopedFrame::Push(std::unique_ptr<Frame> frame) {
+  ev_->stack_.back()->Add(std::move(frame));
+  ev_->stack_.push_back(frame_);
 }
 
-ScopedFrame::~ScopedFrame() {
-  if (!ev_->trace_) {
-    return;
-  }
-
+void ScopedFrame::Pop() {
   CHECK(frame_ == ev_->stack_.back());
   ev_->stack_.pop_back();
 }
@@ -851,15 +843,11 @@ std::string Evaluator::EvalVar(Symbol name) {
   return LookupVar(name)->Eval(this);
 }
 
-ScopedFrame Evaluator::Enter(FrameType frame_type,
-                             const std::string& name,
-                             Loc loc) {
-  if (!trace_) {
-    return ScopedFrame(this, nullptr);
-  }
-
-  Frame* frame = new Frame(frame_type, stack_.back(), loc, name);
-  return ScopedFrame(this, frame);
+std::unique_ptr<Frame> Evaluator::NewFrame(FrameType frame_type,
+                                           std::string_view name,
+                                           Loc loc) {
+  return std::make_unique<Frame>(frame_type, stack_.back(), loc,
+                                 std::string(name));
 }
 
 std::string Evaluator::GetShell() {

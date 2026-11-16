@@ -21,6 +21,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "loc.h"
@@ -79,16 +80,29 @@ class Frame {
 
 class ScopedFrame {
  public:
-  ScopedFrame(Evaluator* ev, Frame* frame);
+  // frame is null when tracing is off.
+  ScopedFrame(Evaluator* ev, std::unique_ptr<Frame> frame)
+      : ev_(ev), frame_(frame.get()) {
+    if (frame_) {
+      Push(std::move(frame));
+    }
+  }
   // We disallow any copies or moves of this object.
   ScopedFrame(const ScopedFrame& other) = delete;
   ScopedFrame& operator=(const ScopedFrame&) = delete;
   ScopedFrame(ScopedFrame&& other) = delete;
-  ~ScopedFrame();
+  ~ScopedFrame() {
+    if (frame_) {
+      Pop();
+    }
+  }
 
   Frame* Current() const { return frame_; }
 
  private:
+  void Push(std::unique_ptr<Frame> frame);
+  void Pop();
+
   Evaluator* ev_;
   Frame* frame_;
 };
@@ -181,7 +195,11 @@ class Evaluator {
   void IncrementEvalDepth() { eval_depth_++; }
   void DecrementEvalDepth() { eval_depth_--; }
 
-  ScopedFrame Enter(FrameType frame_type, const std::string& name, Loc loc);
+  // Builds the frame, and the name in it, only when tracing is on.
+  ScopedFrame Enter(FrameType frame_type, std::string_view name, Loc loc) {
+    return ScopedFrame(this,
+                       trace_ ? NewFrame(frame_type, name, loc) : nullptr);
+  }
   StringStack& scratch_strings() { return scratch_strings_; }
 
   Frame* CurrentFrame() const {
@@ -231,6 +249,10 @@ class Evaluator {
                bool is_override,
                bool* needs_assign);
   void DoInclude(const std::string& fname);
+
+  std::unique_ptr<Frame> NewFrame(FrameType frame_type,
+                                  std::string_view name,
+                                  Loc loc);
 
   bool IsTraced(Symbol& name) const;
   void TraceVariableLookup(const char* operation, Symbol& name, Var* var);
