@@ -171,13 +171,12 @@ class VarRef : public Value {
   virtual void Eval(Evaluator* ev, std::string* s) const override {
     ev->CheckStack();
     ev->IncrementEvalDepth();
-    const std::string&& name = name_->Eval(ev);
+    Symbol sym = Intern(ScratchStrings(ev).Eval(name_));
     ev->DecrementEvalDepth();
-    Symbol sym = Intern(name);
     Var* v = ev->LookupVarForEval(sym);
     v->Used(ev, sym);
     v->Eval(ev, s);
-    v->CheckCurrentReferencingFile(ev->loc(), name.c_str());
+    v->CheckCurrentReferencingFile(ev->loc(), sym.c_str());
     ev->VarEvalComplete(sym);
   }
 
@@ -206,14 +205,15 @@ class VarSubst : public Value {
   virtual void Eval(Evaluator* ev, std::string* s) const override {
     ev->CheckStack();
     ev->IncrementEvalDepth();
-    const std::string&& name = name_->Eval(ev);
+    ScratchStrings scratch(ev);
+    const std::string& name = scratch.Eval(name_);
     Symbol sym = Intern(name);
     Var* v = ev->LookupVar(sym);
-    const std::string&& pat_str = pat_->Eval(ev);
-    const std::string&& subst = subst_->Eval(ev);
+    const std::string& pat_str = scratch.Eval(pat_);
+    const std::string& subst = scratch.Eval(subst_);
     ev->DecrementEvalDepth();
     v->Used(ev, sym);
-    const std::string&& value = v->Eval(ev);
+    const std::string& value = scratch.Eval(v);
     WordWriter ww(s);
     Pattern pat(pat_str);
     for (std::string_view tok : WordScanner(value)) {

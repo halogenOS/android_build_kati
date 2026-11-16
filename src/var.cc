@@ -142,14 +142,14 @@ SimpleVar::SimpleVar(const std::string& v,
                      Loc loc)
     : Var(origin, definition, loc), v_(v) {}
 
+// v_ is copied from a scratch string, so it has the exact size of the value
+// without the spare capacity of a string grown during evaluation.
 SimpleVar::SimpleVar(VarOrigin origin,
                      Frame* definition,
                      Loc loc,
                      Evaluator* ev,
                      Value* v)
-    : Var(origin, definition, loc) {
-  v->Eval(ev, &v_);
-}
+    : Var(origin, definition, loc), v_(ScratchStrings(ev).Eval(v)) {}
 
 bool SimpleVar::IsFunc(Evaluator*) const {
   return false;
@@ -161,8 +161,8 @@ void SimpleVar::Eval(Evaluator* ev, std::string* s) const {
 }
 
 void SimpleVar::AppendVar(Evaluator* ev, Value* v) {
-  std::string buf;
-  v->Eval(ev, &buf);
+  ScratchStrings scratch(ev);
+  const std::string& buf = scratch.Eval(v);
   v_.push_back(' ');
   v_ += buf;
   definition_ = ev->CurrentFrame();

@@ -25,8 +25,10 @@
 
 #include "loc.h"
 #include "stmt.h"
+#include "string_stack.h"
 #include "symtab.h"
 
+class Evaluable;
 class Makefile;
 class Rule;
 class Var;
@@ -180,6 +182,8 @@ class Evaluator {
   void DecrementEvalDepth() { eval_depth_--; }
 
   ScopedFrame Enter(FrameType frame_type, const std::string& name, Loc loc);
+  StringStack& scratch_strings() { return scratch_strings_; }
+
   Frame* CurrentFrame() const {
     return stack_.empty() ? nullptr : stack_.back();
   };
@@ -287,6 +291,30 @@ class Evaluator {
   static SymbolSet used_undefined_vars_;
 
   bool is_evaluating_command_ = false;
+
+  StringStack scratch_strings_;
+};
+
+// Evaluates expressions into strings pushed on the scratch string stack of the
+// evaluator, and pops them when the scope ends. Evaluating one expression after
+// another then reuses the same buffers. Use one per scope: the strings of an
+// inner scope are popped before the outer scope pushes more, which Eval checks.
+class ScratchStrings {
+ public:
+  explicit ScratchStrings(Evaluator* ev)
+      : ev_(ev), first_(ev->scratch_strings().size()), next_(first_) {}
+  ScratchStrings(const ScratchStrings&) = delete;
+  ScratchStrings& operator=(const ScratchStrings&) = delete;
+  ~ScratchStrings() { ev_->scratch_strings().PopTo(first_); }
+
+  // Returns the value of expr. The reference is valid until the scope ends.
+  const std::string& Eval(const Evaluable* expr);
+
+ private:
+  Evaluator* ev_;
+  size_t first_;
+  // The stack size this scope expects at its next push.
+  size_t next_;
 };
 
 #endif  // EVAL_H_

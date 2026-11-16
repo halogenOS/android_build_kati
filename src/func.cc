@@ -105,9 +105,10 @@ void StripShellComment(std::string* cmd) {
 void PatsubstFunc(const std::vector<Value*>& args,
                   Evaluator* ev,
                   std::string* s) {
-  const std::string&& pat_str = args[0]->Eval(ev);
-  const std::string&& repl = args[1]->Eval(ev);
-  const std::string&& str = args[2]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& pat_str = scratch.Eval(args[0]);
+  const std::string& repl = scratch.Eval(args[1]);
+  const std::string& str = scratch.Eval(args[2]);
   WordWriter ww(s);
   Pattern pat(pat_str);
   for (std::string_view tok : WordScanner(str)) {
@@ -117,7 +118,8 @@ void PatsubstFunc(const std::vector<Value*>& args,
 }
 
 void StripFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
-  const std::string&& str = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& str = scratch.Eval(args[0]);
   WordWriter ww(s);
   for (std::string_view tok : WordScanner(str)) {
     ww.Write(tok);
@@ -125,9 +127,10 @@ void StripFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
 }
 
 void SubstFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
-  const std::string&& pat = args[0]->Eval(ev);
-  const std::string&& repl = args[1]->Eval(ev);
-  const std::string&& str = args[2]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& pat = scratch.Eval(args[0]);
+  const std::string& repl = scratch.Eval(args[1]);
+  const std::string& str = scratch.Eval(args[2]);
   if (pat.empty()) {
     *s += str;
     *s += repl;
@@ -148,8 +151,9 @@ void SubstFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
 void FindstringFunc(const std::vector<Value*>& args,
                     Evaluator* ev,
                     std::string* s) {
-  const std::string&& find = args[0]->Eval(ev);
-  const std::string&& in = args[1]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& find = scratch.Eval(args[0]);
+  const std::string& in = scratch.Eval(args[1]);
   if (in.find(find) != std::string::npos)
     s->append(find);
 }
@@ -157,8 +161,9 @@ void FindstringFunc(const std::vector<Value*>& args,
 void FilterFunc(const std::vector<Value*>& args,
                 Evaluator* ev,
                 std::string* s) {
-  const std::string&& pat_buf = args[0]->Eval(ev);
-  const std::string&& text = args[1]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& pat_buf = scratch.Eval(args[0]);
+  const std::string& text = scratch.Eval(args[1]);
   std::vector<Pattern> pats;
   for (std::string_view pat : WordScanner(pat_buf)) {
     pats.push_back(Pattern(pat));
@@ -177,8 +182,9 @@ void FilterFunc(const std::vector<Value*>& args,
 void FilterOutFunc(const std::vector<Value*>& args,
                    Evaluator* ev,
                    std::string* s) {
-  const std::string&& pat_buf = args[0]->Eval(ev);
-  const std::string&& text = args[1]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& pat_buf = scratch.Eval(args[0]);
+  const std::string& text = scratch.Eval(args[1]);
   std::vector<Pattern> pats;
   for (std::string_view pat : WordScanner(pat_buf)) {
     pats.push_back(Pattern(pat));
@@ -198,8 +204,8 @@ void FilterOutFunc(const std::vector<Value*>& args,
 }
 
 void SortFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
-  std::string list;
-  args[0]->Eval(ev, &list);
+  ScratchStrings scratch(ev);
+  const std::string& list = scratch.Eval(args[0]);
   COLLECT_STATS("func sort time");
   // TODO(hamaji): Probably we could use a faster string-specific sort
   // algorithm.
@@ -227,7 +233,8 @@ static int GetNumericValueForFunc(const std::string& buf) {
 }
 
 void WordFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
-  const std::string&& n_str = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& n_str = scratch.Eval(args[0]);
   int n = GetNumericValueForFunc(n_str);
   if (n < 0) {
     ev->Error(
@@ -238,7 +245,7 @@ void WordFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
     ev->Error("*** first argument to `word' function must be greater than 0.");
   }
 
-  const std::string&& text = args[1]->Eval(ev);
+  const std::string& text = scratch.Eval(args[1]);
   for (std::string_view tok : WordScanner(text)) {
     n--;
     if (n == 0) {
@@ -251,7 +258,8 @@ void WordFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
 void WordlistFunc(const std::vector<Value*>& args,
                   Evaluator* ev,
                   std::string* s) {
-  const std::string&& s_str = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& s_str = scratch.Eval(args[0]);
   int si = GetNumericValueForFunc(s_str);
   if (si < 0) {
     ev->Error(StringPrintf(
@@ -264,7 +272,7 @@ void WordlistFunc(const std::vector<Value*>& args,
                      s_str.c_str()));
   }
 
-  const std::string&& e_str = args[1]->Eval(ev);
+  const std::string& e_str = scratch.Eval(args[1]);
   int ei = GetNumericValueForFunc(e_str);
   if (ei < 0) {
     ev->Error(StringPrintf(
@@ -272,7 +280,7 @@ void WordlistFunc(const std::vector<Value*>& args,
         e_str.c_str()));
   }
 
-  const std::string&& text = args[2]->Eval(ev);
+  const std::string& text = scratch.Eval(args[2]);
   int i = 0;
   WordWriter ww(s);
   for (std::string_view tok : WordScanner(text)) {
@@ -284,7 +292,8 @@ void WordlistFunc(const std::vector<Value*>& args,
 }
 
 void WordsFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
-  const std::string&& text = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& text = scratch.Eval(args[0]);
   WordScanner ws(text);
   int n = 0;
   for (auto iter = ws.begin(); iter != ws.end(); ++iter)
@@ -297,7 +306,8 @@ void WordsFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
 void FirstwordFunc(const std::vector<Value*>& args,
                    Evaluator* ev,
                    std::string* s) {
-  const std::string&& text = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& text = scratch.Eval(args[0]);
   WordScanner ws(text);
   auto begin = ws.begin();
   if (begin != ws.end()) {
@@ -308,7 +318,8 @@ void FirstwordFunc(const std::vector<Value*>& args,
 void LastwordFunc(const std::vector<Value*>& args,
                   Evaluator* ev,
                   std::string* s) {
-  const std::string&& text = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& text = scratch.Eval(args[0]);
   std::string_view last;
   for (std::string_view tok : WordScanner(text)) {
     last = tok;
@@ -317,8 +328,9 @@ void LastwordFunc(const std::vector<Value*>& args,
 }
 
 void JoinFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
-  const std::string&& list1 = args[0]->Eval(ev);
-  const std::string&& list2 = args[1]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& list1 = scratch.Eval(args[0]);
+  const std::string& list2 = scratch.Eval(args[1]);
   WordScanner ws1(list1);
   WordScanner ws2(list2);
   WordWriter ww(s);
@@ -338,7 +350,8 @@ void JoinFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
 void WildcardFunc(const std::vector<Value*>& args,
                   Evaluator* ev,
                   std::string* s) {
-  const std::string&& pat = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& pat = scratch.Eval(args[0]);
   COLLECT_STATS("func wildcard time");
   // Note GNU make does not delay the execution of $(wildcard) so we
   // do not need to check avoid_io here.
@@ -353,7 +366,8 @@ void WildcardFunc(const std::vector<Value*>& args,
 }
 
 void DirFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
-  const std::string&& text = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& text = scratch.Eval(args[0]);
   WordWriter ww(s);
   for (std::string_view tok : WordScanner(text)) {
     ww.Write(Dirname(tok));
@@ -364,7 +378,8 @@ void DirFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
 void NotdirFunc(const std::vector<Value*>& args,
                 Evaluator* ev,
                 std::string* s) {
-  const std::string&& text = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& text = scratch.Eval(args[0]);
   WordWriter ww(s);
   for (std::string_view tok : WordScanner(text)) {
     if (tok == "/") {
@@ -378,7 +393,8 @@ void NotdirFunc(const std::vector<Value*>& args,
 void SuffixFunc(const std::vector<Value*>& args,
                 Evaluator* ev,
                 std::string* s) {
-  const std::string&& text = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& text = scratch.Eval(args[0]);
   WordWriter ww(s);
   for (std::string_view tok : WordScanner(text)) {
     std::string_view suf = GetExt(tok);
@@ -390,7 +406,8 @@ void SuffixFunc(const std::vector<Value*>& args,
 void BasenameFunc(const std::vector<Value*>& args,
                   Evaluator* ev,
                   std::string* s) {
-  const std::string&& text = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& text = scratch.Eval(args[0]);
   WordWriter ww(s);
   for (std::string_view tok : WordScanner(text)) {
     ww.Write(StripExt(tok));
@@ -400,8 +417,9 @@ void BasenameFunc(const std::vector<Value*>& args,
 void AddsuffixFunc(const std::vector<Value*>& args,
                    Evaluator* ev,
                    std::string* s) {
-  const std::string&& suf = args[0]->Eval(ev);
-  const std::string&& text = args[1]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& suf = scratch.Eval(args[0]);
+  const std::string& text = scratch.Eval(args[1]);
   WordWriter ww(s);
   for (std::string_view tok : WordScanner(text)) {
     ww.Write(tok);
@@ -412,8 +430,9 @@ void AddsuffixFunc(const std::vector<Value*>& args,
 void AddprefixFunc(const std::vector<Value*>& args,
                    Evaluator* ev,
                    std::string* s) {
-  const std::string&& pre = args[0]->Eval(ev);
-  const std::string&& text = args[1]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& pre = scratch.Eval(args[0]);
+  const std::string& text = scratch.Eval(args[1]);
   WordWriter ww(s);
   for (std::string_view tok : WordScanner(text)) {
     ww.Write(pre);
@@ -424,7 +443,8 @@ void AddprefixFunc(const std::vector<Value*>& args,
 void RealpathFunc(const std::vector<Value*>& args,
                   Evaluator* ev,
                   std::string* s) {
-  const std::string&& text = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& text = scratch.Eval(args[0]);
   if (ev->avoid_io()) {
     *s += "$(";
     *s += GetExecutablePath();
@@ -446,7 +466,8 @@ void RealpathFunc(const std::vector<Value*>& args,
 void AbspathFunc(const std::vector<Value*>& args,
                  Evaluator* ev,
                  std::string* s) {
-  const std::string&& text = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& text = scratch.Eval(args[0]);
   WordWriter ww(s);
   std::string buf;
   for (std::string_view tok : WordScanner(text)) {
@@ -456,8 +477,7 @@ void AbspathFunc(const std::vector<Value*>& args,
 }
 
 void IfFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
-  const std::string&& cond = args[0]->Eval(ev);
-  if (cond.empty()) {
+  if (ScratchStrings(ev).Eval(args[0]).empty()) {
     if (args.size() > 2)
       args[2]->Eval(ev, s);
   } else {
@@ -466,20 +486,19 @@ void IfFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
 }
 
 void AndFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
-  std::string cond;
-  for (Value* a : args) {
-    cond = a->Eval(ev);
-    if (cond.empty())
+  for (size_t i = 0; i + 1 < args.size(); i++) {
+    if (ScratchStrings(ev).Eval(args[i]).empty())
       return;
   }
-  if (!cond.empty()) {
-    *s += cond;
+  if (!args.empty()) {
+    args.back()->Eval(ev, s);
   }
 }
 
 void OrFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
   for (Value* a : args) {
-    const std::string&& cond = a->Eval(ev);
+    ScratchStrings scratch(ev);
+    const std::string& cond = scratch.Eval(a);
     if (!cond.empty()) {
       *s += cond;
       return;
@@ -488,7 +507,8 @@ void OrFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
 }
 
 void ValueFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
-  const std::string&& var_name = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& var_name = scratch.Eval(args[0]);
   Var* var = ev->LookupVar(Intern(var_name));
   s->append(std::string(var->String()));
 }
@@ -718,8 +738,7 @@ void CallFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
       Intern("5"), Intern("6"), Intern("7"), Intern("8"), Intern("9")};
 
   ev->CheckStack();
-  const std::string&& func_name_buf = args[0]->Eval(ev);
-  Symbol func_sym = Intern(TrimSpace(func_name_buf));
+  Symbol func_sym = Intern(TrimSpace(ScratchStrings(ev).Eval(args[0])));
   Var* func = ev->LookupVar(func_sym);
   func->Used(ev, func_sym);
   if (!func->IsDefined()) {
@@ -728,8 +747,9 @@ void CallFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
   }
   std::vector<std::unique_ptr<SimpleVar>> av;
   for (size_t i = 1; i < args.size(); i++) {
-    av.emplace_back(std::make_unique<SimpleVar>(
-        args[i]->Eval(ev), VarOrigin::AUTOMATIC, nullptr, Loc()));
+    av.emplace_back(
+        std::make_unique<SimpleVar>(ScratchStrings(ev).Eval(args[i]),
+                                    VarOrigin::AUTOMATIC, nullptr, Loc()));
   }
   std::vector<std::unique_ptr<ScopedGlobalVar>> sv;
   for (size_t i = 1;; i++) {
@@ -769,8 +789,9 @@ void CallFunc(const std::vector<Value*>& args, Evaluator* ev, std::string* s) {
 void ForeachFunc(const std::vector<Value*>& args,
                  Evaluator* ev,
                  std::string* s) {
-  const std::string&& varname = args[0]->Eval(ev);
-  const std::string&& list = args[1]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& varname = scratch.Eval(args[0]);
+  const std::string& list = scratch.Eval(args[1]);
   ev->DecrementEvalDepth();
   WordWriter ww(s);
   for (std::string_view tok : WordScanner(list)) {
@@ -786,9 +807,10 @@ void ForeachFunc(const std::vector<Value*>& args,
 void ForeachWithSepFunc(const std::vector<Value*>& args,
                         Evaluator* ev,
                         std::string* s) {
-  const std::string&& varname = args[0]->Eval(ev);
-  const std::string&& separator = args[1]->Eval(ev);
-  const std::string&& list = args[2]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& varname = scratch.Eval(args[0]);
+  const std::string& separator = scratch.Eval(args[1]);
+  const std::string& list = scratch.Eval(args[2]);
   ev->DecrementEvalDepth();
   WordWriter ww(s);
   for (std::string_view tok : WordScanner(list)) {
@@ -804,7 +826,8 @@ void ForeachWithSepFunc(const std::vector<Value*>& args,
 void OriginFunc(const std::vector<Value*>& args,
                 Evaluator* ev,
                 std::string* s) {
-  const std::string&& var_name = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& var_name = scratch.Eval(args[0]);
   Var* var = ev->LookupVar(Intern(var_name));
   *s += GetOriginStr(var->Origin());
 }
@@ -812,13 +835,15 @@ void OriginFunc(const std::vector<Value*>& args,
 void FlavorFunc(const std::vector<Value*>& args,
                 Evaluator* ev,
                 std::string* s) {
-  const std::string&& var_name = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& var_name = scratch.Eval(args[0]);
   Var* var = ev->LookupVar(Intern(var_name));
   *s += var->Flavor();
 }
 
 void InfoFunc(const std::vector<Value*>& args, Evaluator* ev, std::string*) {
-  const std::string&& a = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& a = scratch.Eval(args[0]);
   if (ev->avoid_io()) {
     ev->add_delayed_output_command(
         StringPrintf("echo -e \"%s\"", EchoEscape(a).c_str()));
@@ -829,7 +854,8 @@ void InfoFunc(const std::vector<Value*>& args, Evaluator* ev, std::string*) {
 }
 
 void WarningFunc(const std::vector<Value*>& args, Evaluator* ev, std::string*) {
-  const std::string&& a = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& a = scratch.Eval(args[0]);
   if (ev->avoid_io()) {
     ev->add_delayed_output_command(StringPrintf(
         "echo -e \"%s:%d: %s\" 2>&1", LOCF(ev->loc()), EchoEscape(a).c_str()));
@@ -839,7 +865,8 @@ void WarningFunc(const std::vector<Value*>& args, Evaluator* ev, std::string*) {
 }
 
 void ErrorFunc(const std::vector<Value*>& args, Evaluator* ev, std::string*) {
-  const std::string&& a = args[0]->Eval(ev);
+  ScratchStrings scratch(ev);
+  const std::string& a = scratch.Eval(args[0]);
   if (ev->avoid_io()) {
     ev->add_delayed_output_command(
         StringPrintf("echo -e \"%s:%d: *** %s.\" 2>&1 && false",

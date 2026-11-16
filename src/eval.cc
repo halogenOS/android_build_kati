@@ -574,8 +574,8 @@ void Evaluator::EvalIf(const IfStmt* stmt) {
   switch (stmt->op) {
     case CondOp::IFDEF:
     case CondOp::IFNDEF: {
-      std::string var_name;
-      stmt->lhs->Eval(this, &var_name);
+      ScratchStrings scratch(this);
+      const std::string& var_name = scratch.Eval(stmt->lhs);
       Symbol lhs = Intern(TrimRightSpace(var_name));
       if (const auto& s = lhs.str();
           std::find_if(s.begin(), s.end(), ::isspace) != s.end()) {
@@ -588,8 +588,9 @@ void Evaluator::EvalIf(const IfStmt* stmt) {
     }
     case CondOp::IFEQ:
     case CondOp::IFNEQ: {
-      const std::string&& lhs = stmt->lhs->Eval(this);
-      const std::string&& rhs = stmt->rhs->Eval(this);
+      ScratchStrings scratch(this);
+      const std::string& lhs = scratch.Eval(stmt->lhs);
+      const std::string& rhs = scratch.Eval(stmt->rhs);
       is_true = ((lhs == rhs) == (stmt->op == CondOp::IFEQ));
       break;
     }
@@ -932,3 +933,12 @@ void Evaluator::SetEvaluatingCommand(bool evaluating_command) {
 }
 
 SymbolSet Evaluator::used_undefined_vars_;
+
+const std::string& ScratchStrings::Eval(const Evaluable* expr) {
+  StringStack& stack = ev_->scratch_strings();
+  CHECK(stack.size() == next_);
+  std::string& s = stack.Push();
+  next_++;
+  expr->Eval(ev_, &s);
+  return s;
+}
